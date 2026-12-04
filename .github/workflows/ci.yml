@@ -1,0 +1,246 @@
+name: CI
+
+# Checks every push and pull request on the three systems, and builds the
+# files a release gives out: the programs, the Windows installers, the Debian
+# packages and the macOS disk image. The release workflow publishes these very
+# files when CI passes on main with a version that has no tag yet: what was
+# tested is what is given out.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # a build made here is a release: it looks for newer versions on the site
+  UAHAM_BRIDGE_RELEASE: "1"
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, deb: amd64, runner: ubuntu-22.04, target: x86_64-unknown-linux-gnu, check: true }
+          - { arch: arm64, deb: arm64, runner: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
+          - { arch: arm, deb: armhf, runner: ubuntu-22.04, target: armv7-unknown-linux-gnueabihf, linker: arm-linux-gnueabihf-gcc, packages: gcc-arm-linux-gnueabihf }
+    # Ubuntu 22.04 for its glibc 2.35: the program runs on Debian 12,
+    # Raspberry Pi OS 12 and Ubuntu 22.04 and anything newer
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: The version, from Cargo.toml
+        run: |
+          version=$(sed -nE 's/^version = "([^"]+)".*/\1/p' Cargo.toml)
+          [ -n "$version" ] || { echo "::error::Cargo.toml has no version"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt --target ${{ matrix.target }}
+          rustup default stable
+          rustc -vV
+      - name: The cross linker
+        if: matrix.linker
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ${{ matrix.packages }}
+          target=$(echo "${{ matrix.target }}" | tr 'a-z-' 'A-Z_')
+          echo "CARGO_TARGET_${target}_LINKER=${{ matrix.linker }}" >> "$GITHUB_ENV"
+          echo "CC_$(echo "${{ matrix.target }}" | tr - _)=${{ matrix.linker }}" >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - if: matrix.check
+        run: cargo fmt --all --check
+      - if: matrix.check
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - if: ${{ !matrix.linker }}
+        run: cargo test --locked
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      # the package promises libc6 (>= 2.35), which Debian 12 and Ubuntu 22.04 have
+      - name: Runs on glibc 2.35
+        run: |
+          need=$(readelf -W -V "target/${{ matrix.target }}/release/uaham-bridge" | grep -oE 'GLIBC_[0-9.]+' | sed 's/GLIBC_//' | sort -uV | tail -1)
+          echo "needs glibc $need"
+          [ "$(printf '%s\n2.35\n' "$need" | sort -V | tail -1)" = "2.35" ] || { echo "::error::needs glibc $need"; exit 1; }
+      # the program without a desktop, as on a Raspberry Pi: it falls back to
+      # the console and listens on its ports
+      - name: Runs without a desktop
+        if: ${{ !matrix.linker }}
+        run: |
+          exe=target/${{ matrix.target }}/release/uaham-bridge
+          $exe -version | grep -F "$VERSION"
+          out=$(timeout 5 env -u DISPLAY -u WAYLAND_DISPLAY $exe -headless 2>&1 || true)
+          echo "$out"
+          echo "$out" | grep -F "UaHam Bridge $VERSION"
+          # without the flag too: a Go bridge 1.x on a Pi updates itself to
+          # this one and starts it with its old flags, and no screen
+          out=$(timeout 8 env -u DISPLAY -u WAYLAND_DISPLAY -u DBUS_SESSION_BUS_ADDRESS $exe -no-browser 2>&1 || true)
+          echo "$out"
+          echo "$out" | grep -F "UaHam Bridge $VERSION"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deb
+      - name: Packages
+        run: |
+          mkdir -p dist
+          cargo deb --no-build --no-strip --target ${{ matrix.target }} --output "dist/uaham-bridge-$VERSION-linux-${{ matrix.deb }}.deb"
+          cp "target/${{ matrix.target }}/release/uaham-bridge" "dist/uaham-bridge-$VERSION-linux-${{ matrix.arch }}"
+          dpkg-deb --info "dist/uaham-bridge-$VERSION-linux-${{ matrix.deb }}.deb"
+          dpkg-deb --contents "dist/uaham-bridge-$VERSION-linux-${{ matrix.deb }}.deb"
+          ls -l dist
+      - name: Install and remove the package
+        if: ${{ !matrix.linker }}
+        run: |
+          sudo apt-get install -y "./dist/uaham-bridge-$VERSION-linux-${{ matrix.deb }}.deb"
+          /usr/bin/uaham-bridge -version | grep -F "$VERSION"
+          test -f /usr/share/applications/uaham-bridge.desktop
+          sudo apt-get remove -y uaham-bridge
+          ! test -e /usr/bin/uaham-bridge
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    env:
+      # no Visual C++ runtime to install beside the program
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+      CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v6
+      - name: The version, from Cargo.toml
+        shell: bash
+        run: |
+          version=$(sed -nE 's/^version = "([^"]+)".*/\1/p' Cargo.toml)
+          [ -n "$version" ] || { echo "::error::Cargo.toml has no version"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --target x86_64-pc-windows-msvc --target aarch64-pc-windows-msvc
+          rustup default stable
+          rustc -vV
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --release --locked --target x86_64-pc-windows-msvc
+      - run: cargo build --release --locked --target aarch64-pc-windows-msvc
+      # Inno Setup is not on the Windows image. Its installer is checked
+      # against the SHA-256 that its GitHub release and its signature file on
+      # jrsoftware.org both state.
+      - name: Inno Setup 7.1.1
+        shell: pwsh
+        run: |
+          $setup = "$env:RUNNER_TEMP\innosetup-7.1.1-x64.exe"
+          Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe -OutFile $setup
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash
+          if ($hash -ne "8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0") { throw "innosetup-7.1.1-x64.exe has the SHA-256 $hash" }
+          Start-Process -Wait -FilePath $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/ALLUSERS", "/DIR=$env:RUNNER_TEMP\InnoSetup"
+          if (-not (Test-Path "$env:RUNNER_TEMP\InnoSetup\ISCC.exe")) { throw "Inno Setup is not installed" }
+      - name: Packages
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          foreach ($build in @{ name = "x64"; target = "x86_64-pc-windows-msvc" }, @{ name = "arm64"; target = "aarch64-pc-windows-msvc" }) {
+            & "$env:RUNNER_TEMP\InnoSetup\ISCC.exe" "/DVersion=$env:VERSION" "/DArch=$($build.name)" installer\uaham-bridge.iss
+            if ($LASTEXITCODE) { throw "ISCC ended with $LASTEXITCODE" }
+            Copy-Item "target\$($build.target)\release\uaham-bridge.exe" "dist\uaham-bridge-$env:VERSION-windows-$($build.name).exe"
+          }
+          Get-ChildItem dist
+      # the setup as an operator runs it, without its wizard: the program for
+      # this user only, a shortcut in the Start menu, the autostart when asked
+      # for, an update over it, and nothing left after uninstalling
+      - name: Install, update and uninstall
+        shell: pwsh
+        run: |
+          $app = "$env:LOCALAPPDATA\Programs\UaHam Bridge"
+          $setup = "dist\uaham-bridge-$env:VERSION-windows-x64-setup.exe"
+          $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+          function Setup($arguments) {
+            $p = Start-Process -Wait -PassThru -FilePath $setup -ArgumentList (@("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$env:RUNNER_TEMP\setup.log") + $arguments)
+            if ($p.ExitCode) { Get-Content "$env:RUNNER_TEMP\setup.log"; throw "the setup ended with $($p.ExitCode)" }
+          }
+          Setup @("/TASKS=autostart")
+          if (-not (Test-Path "$app\uaham-bridge.exe")) { throw "uaham-bridge.exe is not installed in $app" }
+          if (-not (Test-Path "$app\unins000.exe")) { throw "no uninstaller" }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\UaHam Bridge.lnk")) { throw "no shortcut in the Start menu" }
+          $autostart = (Get-ItemProperty $run)."UaHam Bridge"
+          if ($autostart -ne "`"$app\uaham-bridge.exe`" -minimized") { throw "autostart: $autostart" }
+          # an update as the bridge runs it: over the installed one, and the
+          # bridge started again
+          Setup @("/SP-", "/RELAUNCH=1")
+          for ($i = 0; -not (Get-Process uaham-bridge -ErrorAction SilentlyContinue) -and $i -lt 20; $i++) { Start-Sleep 1 }
+          $running = Get-Process uaham-bridge -ErrorAction SilentlyContinue
+          if (-not $running) { throw "the update did not start the bridge again" }
+          if ($running.Path -ne "$app\uaham-bridge.exe") { throw "started $($running.Path)" }
+          # the uninstaller stops the running bridge before it removes it
+          Start-Process -Wait -FilePath "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
+          for ($i = 0; (Test-Path $app) -and $i -lt 60; $i++) { Start-Sleep 1 }
+          if (Test-Path $app) { Get-ChildItem -Recurse $app; throw "$app is left behind" }
+          if ((Get-ItemProperty $run)."UaHam Bridge") { throw "the autostart is left behind" }
+          if (Get-Process uaham-bridge -ErrorAction SilentlyContinue) { throw "the bridge is still running" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/*
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v6
+      - name: The version, from Cargo.toml
+        run: |
+          version=$(sed -nE 's/^version = "([^"]+)".*/\1/p' Cargo.toml)
+          [ -n "$version" ] || { echo "::error::Cargo.toml has no version"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --target aarch64-apple-darwin --target x86_64-apple-darwin
+          rustup default stable
+          rustc -vV
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --release --locked --target aarch64-apple-darwin
+      - run: cargo build --release --locked --target x86_64-apple-darwin
+      - run: target/aarch64-apple-darwin/release/uaham-bridge -version | grep -F "$VERSION"
+      # one application for both kinds of Mac, in a disk image; the programs
+      # alone are what the bridge updates itself with
+      - name: Packages
+        run: |
+          mkdir -p dist staging
+          app="staging/UaHam Bridge.app"
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+          lipo -create -output "$app/Contents/MacOS/uaham-bridge" \
+            target/aarch64-apple-darwin/release/uaham-bridge target/x86_64-apple-darwin/release/uaham-bridge
+          sed "s/VERSION/$VERSION/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
+          iconset="$RUNNER_TEMP/uaham-bridge.iconset"
+          mkdir -p "$iconset"
+          for size in 16 32 128 256 512; do
+            sips -z $size $size assets/icon-512.png --out "$iconset/icon_${size}x${size}.png" >/dev/null
+            double=$((size * 2))
+            sips -z $double $double assets/icon-512.png --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
+          done
+          iconutil -c icns -o "$app/Contents/Resources/uaham-bridge.icns" "$iconset"
+          # not notarized: signed by nobody, so that the system runs it at all
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          ln -s /Applications staging/Applications
+          cp LICENSE staging/LICENSE.txt
+          hdiutil create -volname "UaHam Bridge" -srcfolder staging -ov -format UDZO "dist/uaham-bridge-$VERSION-macos-universal.dmg"
+          cp target/aarch64-apple-darwin/release/uaham-bridge "dist/uaham-bridge-$VERSION-macos-arm64"
+          cp target/x86_64-apple-darwin/release/uaham-bridge "dist/uaham-bridge-$VERSION-macos-x64"
+          ls -l dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: dist/*
+          if-no-files-found: error

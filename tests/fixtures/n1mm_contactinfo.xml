@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<contactinfo>
+	<app>N1MM</app>
+	<contestname>DX</contestname>
+	<dbname>ham.s3db</dbname>
+	<contestnr>0</contestnr>
+	<timestamp>2026-12-04 13:25:04</timestamp>
+	<mycall>EN40CNP</mycall>
+	<band>14</band>
+	<rxfreq>1420000</rxfreq>
+	<txfreq>1420000</txfreq>
+	<operator>EN40CNP</operator>
+	<mode>USB</mode>
+	<call>UR3PK2</call>
+	<countryprefix>UR</countryprefix>
+	<wpxprefix>UR3</wpxprefix>
+	<stationprefix>EN40CNP</stationprefix>
+	<continent>EU</continent>
+	<snt>59</snt>
+	<sntnr>2</sntnr>
+	<rcv>59</rcv>
+	<rcvnr>0</rcvnr>
+	<gridsquare></gridsquare>
+	<exchange1></exchange1>
+	<section></section>
+	<comment></comment>
+	<qth></qth>
+	<name></name>
+	<power></power>
+	<misctext></misctext>
+	<zone>16</zone>
+	<prec></prec>
+	<ck>0</ck>
+	<ismultiplier1>0</ismultiplier1>
+	<ismultiplier2>0</ismultiplier2>
+	<ismultiplier3>0</ismultiplier3>
+	<points>1</points>
+	<radionr>1</radionr>
+	<run1run2>1</run1run2>
+	<RoverLocation></RoverLocation>
+	<RadioInterfaced>0</RadioInterfaced>
+	<NetworkedCompNr>0</NetworkedCompNr>
+	<IsOriginal>True</IsOriginal>
+	<NetBiosName>SHACK</NetBiosName>
+	<IsRunQSO>0</IsRunQSO>
+	<StationName>SHACK</StationName>
+	<ID>d86fd886da3e4b87a0fe36edf927cd32</ID>
+	<IsClaimedQso>1</IsClaimedQso>
+	<oldtimestamp>2026-12-04 13:25:04</oldtimestamp>
+	<oldcall>UR3PK2</oldcall>
+	<SentExchange></SentExchange>
+	<CabrilloString>QSO:   14200 PH 2026-12-04 1325 EN40CNP       59   UR3PK2        59                                                       </CabrilloString>
+</contactinfo>

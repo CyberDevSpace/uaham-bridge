@@ -1,0 +1,79 @@
+[package]
+name = "uaham-bridge"
+description = "Contacts from WSJT-X, JTDX, WSJT-Z and N1MM+ Logger to the award log on uahamaward.com"
+version = "2.0.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+repository = "https://github.com/PetroOstapuk/uaham-bridge"
+homepage = "https://uahamaward.com/account/bridge"
+readme = "README.md"
+keywords = ["ham-radio", "wsjt-x", "n1mm", "logging", "amateur-radio"]
+publish = false
+
+[dependencies]
+chrono = "0.4.45"
+eframe = { version = "0.33", default-features = false, features = ["accesskit", "default_fonts", "wayland", "wgpu", "x11"] }
+egui-wgpu = "0.33"
+egui_extras = "0.33"
+futures-util = "0.3.34"
+hex = "0.4.3"
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+roxmltree = "0.21.2"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.11.3"
+socket2 = "0.6"
+sys-locale = "0.3.2"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "net", "sync", "time", "macros", "io-util"] }
+tokio-tungstenite = "0.30.0"
+ureq = "3.5.2"
+
+[dev-dependencies]
+egui_kittest = { version = "0.33", features = ["eframe", "wgpu"] }
+
+[target."cfg(windows)".dependencies]
+tray-icon = "0.28.0"
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock", "Win32_UI_WindowsAndMessaging", "Win32_System_Console"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+dispatch2 = "0.3"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSRunningApplication"] }
+objc2-foundation = "0.3"
+tray-icon = "0.28.0"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ksni = { version = "0.3.8", features = ["blocking"] }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+# The Debian package: `cargo deb` in CI.
+[package.metadata.deb]
+maintainer = "Petro Ostapuk"
+copyright = "2026, Petro Ostapuk"
+section = "hamradio"
+priority = "optional"
+# written out rather than "$auto", which cannot read the libraries of a
+# cross-compiled target; the window loads its display libraries itself, so
+# a Raspberry Pi without a desktop runs the bridge without them
+depends = "libc6 (>= 2.35)"
+recommends = "libxkbcommon-x11-0, libvulkan1 | libegl1"
+extended-description = """\
+Receives the contacts WSJT-X, JTDX, WSJT-Z and N1MM+ Logger announce over UDP \
+and hands them to the award log open on uahamaward.com."""
+assets = [
+    ["target/release/uaham-bridge", "usr/bin/", "755"],
+    ["packaging/linux/uaham-bridge.desktop", "usr/share/applications/", "644"],
+    ["assets/icon-256.png", "usr/share/icons/hicolor/256x256/apps/uaham-bridge.png", "644"],
+    ["assets/icon-128.png", "usr/share/icons/hicolor/128x128/apps/uaham-bridge.png", "644"],
+    ["assets/icon-64.png", "usr/share/icons/hicolor/64x64/apps/uaham-bridge.png", "644"],
+    ["README.md", "usr/share/doc/uaham-bridge/", "644"],
+    ["README.uk.md", "usr/share/doc/uaham-bridge/", "644"],
+]

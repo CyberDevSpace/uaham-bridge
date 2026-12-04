@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=UaHam Bridge
+GenericName=WSJT-X and N1MM+ bridge
+GenericName[uk]=Міст WSJT-X і N1MM+
+Comment=Contacts from WSJT-X and N1MM+ to the award log on uahamaward.com
+Comment[uk]=Зв'язки з WSJT-X і N1MM+ у лог нагороди на uahamaward.com
+Exec=uaham-bridge
+Icon=uaham-bridge
+Terminal=false
+Categories=HamRadio;Network;
+StartupWMClass=uaham-bridge
