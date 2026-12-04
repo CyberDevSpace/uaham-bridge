@@ -47,7 +47,7 @@ The bridge itself sends nothing to the internet. It knows neither your password 
 
 ## Installing
 
-Download the bridge from [uahamaward.com/account/bridge](https://uahamaward.com/account/bridge): the page picks the file for your system. The same files are on the [GitHub releases](https://github.com/PetroOstapuk/uaham-bridge/releases) page with their `SHA256SUMS`.
+Download the bridge from [uahamaward.com/account/bridge](https://uahamaward.com/account/bridge): the page picks the file for your system. The same files are on the [GitHub releases](https://github.com/CyberDev-space/uaham-bridge/releases) page with their `SHA256SUMS`.
 
 | System | File | What it is |
 |---|---|---|

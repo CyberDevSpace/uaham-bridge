@@ -4,7 +4,7 @@
     manifest.py <release assets> <version> <release notes> <manifest.json>
 
 Writes the manifest.json that is published with the release itself. The site
-reads it from https://github.com/PetroOstapuk/uaham-bridge/releases/latest/download/manifest.json,
+reads it from https://github.com/CyberDev-space/uaham-bridge/releases/latest/download/manifest.json,
 serves it at /api/v1/bridge/releases, and sends every download to the file of
 this release on GitHub: the files are never copied anywhere else.
 

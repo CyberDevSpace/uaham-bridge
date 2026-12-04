@@ -47,7 +47,7 @@
 
 ## Встановлення
 
-Завантажте міст зі сторінки [uahamaward.com/account/bridge](https://uahamaward.com/account/bridge): вона сама підбере файл для вашої системи. Ті самі файли лежать на сторінці [релізів GitHub](https://github.com/PetroOstapuk/uaham-bridge/releases) разом із `SHA256SUMS`.
+Завантажте міст зі сторінки [uahamaward.com/account/bridge](https://uahamaward.com/account/bridge): вона сама підбере файл для вашої системи. Ті самі файли лежать на сторінці [релізів GitHub](https://github.com/CyberDev-space/uaham-bridge/releases) разом із `SHA256SUMS`.
 
 | Система | Файл | Що це |
 |---|---|---|
