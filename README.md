@@ -21,6 +21,7 @@ A bridge between the programs on your computer and an award log on [uahamaward.c
 - [Setting up WSJT-X, JTDX, WSJT-Z](#setting-up-wsjt-x-jtdx-wsjt-z)
 - [Setting up N1MM+ Logger](#setting-up-n1mm-logger)
 - [Connecting the log on the site](#connecting-the-log-on-the-site)
+- [A real station: WSJT-X through N1MM+](#a-real-station-wsjt-x-through-n1mm)
 - [The bridge window](#the-bridge-window)
 - [Tray and quitting](#tray-and-quitting)
 - [Updates](#updates)
@@ -133,6 +134,40 @@ The bridge shows a contact changed or deleted in N1MM+ in its journal, but doesn
 Keep that tab open the whole time you're on the air. In the bridge window, on «Status», the «The award log on the site» row turns green: «1 page connected».
 
 The page finds the bridge by itself: on port 8080 and, if that one is taken, on the next ones. If you changed the port in the bridge, you can enter it on the page too, with the ✏️ next to the button.
+
+## A real station: WSJT-X through N1MM+
+
+A station that works FT8 in WSJT-X and keeps its log in N1MM+. The screenshots come from such a station on 2026-12-04, right after a contact with DK6WS on 40 m FT8 went from WSJT-X through N1MM+ and the bridge into the log on the site: Windows 10, N1MM+, WSJT-X 3.0.2, UaHam Bridge 2.0.0, everything in Ukrainian.
+
+```
+WSJT-X ──UDP 2237──▶ N1MM+ ──UDP 12060──▶ UaHam Bridge ──WebSocket 8081──▶ the log page ──▶ uahamaward.com
+```
+
+**1. N1MM+ reads WSJT-X.** In N1MM+: Config → Configure Ports, Mode Control, Winkey, etc… → **WSJT/JTDX Setup**. Radio #1: **Enable**, `127.0.0.1`, UDP port `2237`. WSJT-X keeps its default (File → Settings → Reporting → UDP Server `127.0.0.1`, port `2237`): its packets go to N1MM+, and N1MM+ logs the contact.
+
+![N1MM+: WSJT/JTDX Setup](docs/screenshots/station/n1mm-wsjt-jtdx.png)
+
+**2. N1MM+ hands every contact it logs to the bridge.** **Broadcast Data**, in the same window: **Contacts** ticked, `127.0.0.1:12060`. The other rows can stay unticked: the bridge reads contacts only.
+
+![N1MM+: Broadcast Data](docs/screenshots/station/n1mm-broadcast.png)
+
+The two ports must differ. If the WSJT/JTDX Setup port were 12060 as well, N1MM+ would hold the port it sends to, and the bridge would say «the port is taken by another program».
+
+**3. The bridge listens to N1MM+ only.** Settings: the WSJT-X receiver is off, because port 2237 belongs to N1MM+ here and the FT8 contacts come through N1MM+ anyway. With both on, every contact would arrive twice. N1MM+ is on, port 12060.
+
+![The bridge: Settings](docs/screenshots/station/bridge-settings.png)
+
+**4. The log page on the site.** Port 8080 is taken on this computer by another program, so the bridge moved to 8081, and the page found it there by itself. The ✏️ next to «WSJT-X active» shows the port and what is connected: «bridge 2.0.0, UDP 12060, WebSocket 8081». The contact with DK6WS is at the top of the log.
+
+![The log on the site](docs/screenshots/station/site-log.png)
+
+**5. What the bridge shows.** Status: N1MM+ is green, with the time of the last packet and the count; one page is connected; the last contact is DK6WS · 40m · FT8 · N1MM+.
+
+![The bridge: Status](docs/screenshots/station/bridge-status.png)
+
+The journal lists every contact and what became of it. Both rows say «handed to the page»: the site did not yet answer the bridge that day, so the journal stops there. With a site that answers, the row becomes «saved ✔», «already in the log» or the reason it was refused.
+
+![The bridge: Journal](docs/screenshots/station/bridge-journal.png)
 
 ## The bridge window
 
