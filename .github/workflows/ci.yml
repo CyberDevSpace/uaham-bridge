@@ -159,12 +159,17 @@ jobs:
       # for, an update over it, and nothing left after uninstalling
       - name: Install, update and uninstall
         shell: pwsh
+        timeout-minutes: 10
         run: |
           $app = "$env:LOCALAPPDATA\Programs\UaHam Bridge"
           $setup = "dist\uaham-bridge-$env:VERSION-windows-x64-setup.exe"
           $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
           function Setup($arguments) {
-            $p = Start-Process -Wait -PassThru -FilePath $setup -ArgumentList (@("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$env:RUNNER_TEMP\setup.log") + $arguments)
+            # not -Wait: that waits for the children too, and the update
+            # starts the bridge again, which runs until it is told to stop
+            $p = Start-Process -PassThru -FilePath $setup -ArgumentList (@("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$env:RUNNER_TEMP\setup.log") + $arguments)
+            $null = $p.Handle  # without it the exit code reads as nothing
+            $p.WaitForExit()
             if ($p.ExitCode) { Get-Content "$env:RUNNER_TEMP\setup.log"; throw "the setup ended with $($p.ExitCode)" }
           }
           Setup @("/TASKS=autostart")
