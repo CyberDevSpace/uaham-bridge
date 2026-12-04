@@ -2,20 +2,19 @@ name: Release
 
 # Bumping the version in Cargo.toml is the release. When CI passes on main
 # with a version that has no tag yet, this workflow publishes the files that
-# CI built and tested from that commit, with their SHA-256 sums, and opens a
-# pull request in UaHamAward that puts them on the site: the bridge is
-# downloaded from uahamaward.com/account/bridge, and the bridges already out
-# there learn of the new version from the site's manifest.
+# CI built and tested from that commit, their SHA-256 sums and manifest.json.
+#
+# Publishing here is publishing everywhere. The site reads manifest.json of
+# the latest release (releases/latest/download/manifest.json), lists its files
+# on uahamaward.com/account/bridge with links to this release, and serves it at
+# /api/v1/bridge/releases, which is where the bridges already out there learn
+# of a new version — within the site's cache time, about ten minutes.
 #
 # The files are not built again: what was tested is what is published.
 #
 # The tag is created with the release, on the commit that CI built, so a run
 # that fails half way leaves no tag behind. Do not tag by hand: a tag that is
 # there means the version is released.
-#
-# The pull request needs the secret UAHAMAWARD_TOKEN: a fine-grained token of
-# the owner of PetroOstapuk/UaHamAward with Contents and Pull requests set to
-# «Read and write» on that one repository.
 
 on:
   workflow_run:
@@ -90,60 +89,12 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          # the same check the site's script makes, before anything is published
-          python3 packaging/site.py dist "$VERSION" docs/release-notes.md "$RUNNER_TEMP/check" >/dev/null
+          # refuses a release with a file missing, before anything is published
+          python3 packaging/manifest.py dist "$VERSION" docs/release-notes.md dist/manifest.json
           cd dist
           files=(uaham-bridge-"$VERSION"-*)
           sha256sum "${files[@]}" > SHA256SUMS
           cat SHA256SUMS
-          gh release create "$TAG" "${files[@]}" SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$SHA" \
+          gh release create "$TAG" "${files[@]}" SHA256SUMS manifest.json --repo "$GITHUB_REPOSITORY" --target "$SHA" \
             --title "UaHam Bridge $VERSION" --notes-file ../docs/release-notes.md
 
-  site:
-    needs: release
-    if: needs.release.outputs.tag
-    runs-on: ubuntu-latest
-    env:
-      VERSION: ${{ needs.release.outputs.version }}
-      TAG: ${{ needs.release.outputs.tag }}
-    steps:
-      - name: The token for UaHamAward
-        env:
-          TOKEN: ${{ secrets.UAHAMAWARD_TOKEN }}
-        run: |
-          [ -n "$TOKEN" ] || { echo "::error::The secret UAHAMAWARD_TOKEN is not set, so the site gets no pull request. See the top of release.yml."; exit 1; }
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-          persist-credentials: false
-      - name: The files of the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir assets
-          cd assets && sha256sum -c SHA256SUMS
-      - uses: actions/checkout@v6
-        with:
-          repository: PetroOstapuk/UaHamAward
-          token: ${{ secrets.UAHAMAWARD_TOKEN }}
-          path: site
-      - name: The pull request
-        env:
-          GH_TOKEN: ${{ secrets.UAHAMAWARD_TOKEN }}
-        run: |
-          branch="bridge-$TAG"
-          folder=site/backend/public/downloads/bridge
-          python3 packaging/site.py assets "$VERSION" docs/release-notes.md "$folder"
-          cd site
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$branch"
-          git add backend/public/downloads/bridge
-          git commit -m "Bridge $VERSION: the files of the release" \
-            -m "From https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG, built and tested by its CI."
-          git push --force origin "$branch"
-          body="The files of [UaHam Bridge $VERSION](https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG) for the download page and for the bridges that update themselves from the site's manifest.
-
-          $(sed -n '/^# English/,$p' ../docs/release-notes.md | tail -n +2)"
-          gh pr create --repo PetroOstapuk/UaHamAward --base main --head "$branch" \
-            --title "Bridge $VERSION" --body "$body" || gh pr edit "$branch" --repo PetroOstapuk/UaHamAward --body "$body"

@@ -1,12 +1,12 @@
 //! Telling the operator there is a newer bridge, and installing it when they
 //! press the button.
 //!
-//! The builds are published by the platform: each release of this repository
-//! opens a pull request in UaHamAward that puts them in
-//! `backend/public/downloads/bridge/`, and the site serves their list at
-//! `/api/v1/bridge/releases` — the same manifest the Go bridge 1.6 read, so it
-//! is offered this one too. `files` are the bare programs, `installers` what an
-//! installed copy is updated with.
+//! The builds are the files of this repository's GitHub releases. The site
+//! serves the latest release's `manifest.json` at `/api/v1/bridge/releases` —
+//! the same manifest the Go bridge 1.6 read, so it is offered this one too —
+//! and answers `/api/v1/bridge/download/<file>` with a redirect to the file on
+//! GitHub. `files` are the bare programs, `installers` what an installed copy
+//! is updated with.
 //!
 //! Three rules, kept from the Go bridge:
 //! - **Never in the way.** No network, the site down: silence. A bridge that

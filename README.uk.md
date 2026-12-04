@@ -331,10 +331,8 @@ cargo test screenshots -- --ignored   # знімки екрана для docs/sc
 
 Реліз робиться збільшенням версії в `Cargo.toml` разом із `docs/release-notes.md` (розділи `# Українська` і `# English`, у тексті має бути номер нової версії). Коли CI на `main` проходить з версією, для якої ще немає тегу:
 
-1. [`release.yml`](.github/workflows/release.yml) публікує на GitHub ті самі файли, які CI зібрав і перевірив: інсталятори Windows, `.deb`, `.dmg`, програми одним файлом, `SHA256SUMS`.
-2. Відкриває в [UaHamAward](https://github.com/PetroOstapuk/UaHamAward) пул-реквест, який кладе ці файли й `manifest.json` у `backend/public/downloads/bridge/`. Після його злиття й деплою файли завантажуються з сайту, а запущені мости бачать нову версію.
-
-Для пул-реквесту потрібен секрет репозиторію `UAHAMAWARD_TOKEN`: fine-grained token з доступом лише до UaHamAward, права Contents і Pull requests — «Read and write».
+1. [`release.yml`](.github/workflows/release.yml) публікує на GitHub ті самі файли, які CI зібрав і перевірив: інсталятори Windows, `.deb`, `.dmg`, програми одним файлом, `SHA256SUMS` і `manifest.json` (його пише [`packaging/manifest.py`](packaging/manifest.py)).
+2. І все. Сайт читає `manifest.json` останнього релізу: сторінка завантаження веде на файли цього релізу, а запущені мости бачать нову версію за час кешу сайту, приблизно десять хвилин. На сайт нічого не копіюється.
 
 ## Ліцензія
 

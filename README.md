@@ -331,10 +331,8 @@ Modules: `wsjtx.rs` and `n1mm.rs` read packets, `qso.rs` builds a contact, `engi
 
 A release is a version bump in `Cargo.toml` together with `docs/release-notes.md` (sections `# Українська` and `# English`, mentioning the new version number). When CI passes on `main` with a version that has no tag yet:
 
-1. [`release.yml`](.github/workflows/release.yml) publishes on GitHub the very files CI built and tested: the Windows installers, `.deb`, `.dmg`, the bare programs, `SHA256SUMS`.
-2. It opens a pull request in [UaHamAward](https://github.com/PetroOstapuk/UaHamAward) that puts these files and `manifest.json` into `backend/public/downloads/bridge/`. Once it is merged and deployed, the files download from the site and running bridges see the new version.
-
-The pull request needs the repository secret `UAHAMAWARD_TOKEN`: a fine-grained token with access to UaHamAward only, Contents and Pull requests set to «Read and write».
+1. [`release.yml`](.github/workflows/release.yml) publishes on GitHub the very files CI built and tested: the Windows installers, `.deb`, `.dmg`, the bare programs, `SHA256SUMS` and `manifest.json` (written by [`packaging/manifest.py`](packaging/manifest.py)).
+2. That is all. The site reads `manifest.json` of the latest release: its download page links to the files of this release, and running bridges see the new version within the site's cache time, about ten minutes. Nothing is copied to the site.
 
 ## License
 

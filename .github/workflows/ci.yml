@@ -28,7 +28,7 @@ jobs:
         include:
           - { arch: amd64, deb: amd64, runner: ubuntu-22.04, target: x86_64-unknown-linux-gnu, check: true }
           - { arch: arm64, deb: arm64, runner: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
-          - { arch: arm, deb: armhf, runner: ubuntu-22.04, target: armv7-unknown-linux-gnueabihf, linker: arm-linux-gnueabihf-gcc, packages: gcc-arm-linux-gnueabihf }
+          - { arch: arm, deb: armhf, runner: ubuntu-22.04, target: armv7-unknown-linux-gnueabihf, linker: arm-linux-gnueabihf-gcc, packages: gcc-arm-linux-gnueabihf libc6-dev-armhf-cross }
     # Ubuntu 22.04 for its glibc 2.35: the program runs on Debian 12,
     # Raspberry Pi OS 12 and Ubuntu 22.04 and anything newer
     runs-on: ${{ matrix.runner }}
@@ -193,7 +193,8 @@ jobs:
           if-no-files-found: error
 
   macos:
-    runs-on: macos-14
+    # Apple Silicon; the Intel half of the application is cross-compiled
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v6
       - name: The version, from Cargo.toml
