@@ -33,7 +33,7 @@ use tokio_tungstenite::tungstenite::{Message, http};
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// How far past the requested port to look for a free one. The page probes
 /// the same window (`BRIDGE_PORT_SCAN_SPAN` on the platform).
-const WS_PORT_SCAN_SPAN: u16 = 20;
+pub const WS_PORT_SCAN_SPAN: u16 = 20;
 const JOURNAL_LIMIT: usize = 1000;
 const PING_EVERY: Duration = Duration::from_secs(30);
 /// A page that has not answered for this long is gone: a laptop lid closed

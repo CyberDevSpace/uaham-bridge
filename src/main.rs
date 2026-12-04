@@ -144,50 +144,65 @@ fn overlay(config: &mut Config, args: &Args) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether a bridge with a window is already running on this port; if so it
-/// is asked to show itself, and this copy has nothing to do.
+/// Whether a bridge with a window is already running; if so it is asked to
+/// show itself, and this copy has nothing to do.
+///
+/// Every port the bridge could have moved to is asked, not just the one in
+/// the settings: a WSJT-X build that talks to the site holds 8080, the bridge
+/// then runs on 8081, and a second copy that knocked on 8080 alone found
+/// WSJT-X there, started anyway and took 8082 (seen on the lab, 2026-12-04).
 fn running_elsewhere(runtime: &tokio::runtime::Runtime, ws_port: u16) -> bool {
-    use futures_util::{SinkExt, StreamExt};
-    use tokio_tungstenite::tungstenite::Message;
+    use futures_util::StreamExt;
+    use futures_util::stream::FuturesUnordered;
     if ws_port == 0 {
         return false;
     }
+    let last = ws_port.saturating_add(engine::WS_PORT_SCAN_SPAN - 1);
     runtime.block_on(async {
-        let attempt = async {
-            let (mut socket, _) =
-                tokio_tungstenite::connect_async(format!("ws://127.0.0.1:{ws_port}/ws"))
-                    .await
-                    .ok()?;
-            let Some(Ok(Message::Text(text))) = socket.next().await else {
-                return None;
-            };
-            let hello: serde_json::Value = serde_json::from_str(&text).ok()?;
-            if hello["info"]["app"] != "uaham-bridge" {
-                // The 1.x bridge, or something else: this copy will find the
-                // ports busy and say so in its own window.
-                return None;
+        let mut asked: FuturesUnordered<_> = (ws_port..=last).map(ask_to_show).collect();
+        let found = async {
+            while let Some(answer) = asked.next().await {
+                if answer.is_some() {
+                    return true;
+                }
             }
-            // Windows keeps a background process from taking the focus; this
-            // copy was started by the operator and may hand that right on.
-            #[cfg(windows)]
-            unsafe {
-                windows_sys::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow(
-                    windows_sys::Win32::UI::WindowsAndMessaging::ASFW_ANY,
-                );
-            }
-            socket
-                .send(Message::text(r#"{"type":"show_window"}"#))
-                .await
-                .ok()?;
-            let _ = socket.close(None).await;
-            Some(())
+            false
         };
-        tokio::time::timeout(Duration::from_millis(1500), attempt)
+        tokio::time::timeout(Duration::from_millis(1500), found)
             .await
-            .ok()
-            .flatten()
-            .is_some()
+            .unwrap_or(false)
     })
+}
+
+/// Asks whatever listens on `port` to show its window, if it is this bridge.
+async fn ask_to_show(port: u16) -> Option<()> {
+    use futures_util::{SinkExt, StreamExt};
+    use tokio_tungstenite::tungstenite::Message;
+    let (mut socket, _) = tokio_tungstenite::connect_async(format!("ws://127.0.0.1:{port}/ws"))
+        .await
+        .ok()?;
+    let Some(Ok(Message::Text(text))) = socket.next().await else {
+        return None;
+    };
+    let hello: serde_json::Value = serde_json::from_str(&text).ok()?;
+    if hello["info"]["app"] != "uaham-bridge" {
+        // The 1.x bridge, WSJT-X, or something else: not a copy of this one.
+        return None;
+    }
+    // Windows keeps a background process from taking the focus; this copy
+    // was started by the operator and may hand that right on.
+    #[cfg(windows)]
+    unsafe {
+        windows_sys::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow(
+            windows_sys::Win32::UI::WindowsAndMessaging::ASFW_ANY,
+        );
+    }
+    socket
+        .send(Message::text(r#"{"type":"show_window"}"#))
+        .await
+        .ok()?;
+    let _ = socket.close(None).await;
+    Some(())
 }
 
 /// No window: what happens goes to the console. For a Raspberry Pi without a
