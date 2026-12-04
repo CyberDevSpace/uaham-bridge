@@ -606,7 +606,7 @@ fn listener_row(ui: &mut egui::Ui, lang: Lang, name: &str, input: Input, l: &Lis
             None => "—".to_string(),
         };
         cell(ui, 80.0, RichText::new(port).monospace());
-        ui.label(RichText::new(text).color(color));
+        status_text(ui, text, color);
     });
     if input == Input::Wsjtx && l.enabled && l.error == Some(BindError::InUse) {
         ui.label(
@@ -618,6 +618,21 @@ fn listener_row(ui: &mut egui::Ui, lang: Lang, name: &str, input: Input, l: &Lis
             .color(GREY),
         );
     }
+    if input == Input::N1mm && l.enabled && l.error == Some(BindError::InUse) {
+        ui.label(
+            RichText::new(lang.t(
+                "Часто цей порт тримає сам N1MM+. Поставте тут інший, наприклад 12061, у вкладці «Налаштування», і той самий у N1MM+: Config > Configure Ports, Mode Control, Winkey, etc… > Broadcast Data > Contacts > 127.0.0.1:12061.",
+                "N1MM+ itself often holds this port. Set another one in the Settings tab, say 12061, and the same in N1MM+: Config > Configure Ports, Mode Control, Winkey, etc… > Broadcast Data > Contacts > 127.0.0.1:12061.",
+            ))
+            .small()
+            .color(GREY),
+        );
+    }
+}
+
+/// The state of a row: wraps within the window rather than running past its edge.
+fn status_text(ui: &mut egui::Ui, text: String, color: Color32) {
+    ui.add(egui::Label::new(RichText::new(text).color(color)).wrap());
 }
 
 fn status_tab(ui: &mut egui::Ui, lang: Lang, state: &State) {
@@ -673,7 +688,7 @@ fn status_tab(ui: &mut egui::Ui, lang: Lang, state: &State) {
                     format!("{} {p}", lang.t("порт", "port"))
                 });
                 cell(ui, 80.0, RichText::new(port).monospace());
-                ui.label(RichText::new(text).color(color));
+                status_text(ui, text, color);
             });
             hint(
             ui,
