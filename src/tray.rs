@@ -459,13 +459,13 @@ mod platform {
         let (show_id, quit_id) = (show.id().clone(), quit.id().clone());
         // Called on the main thread by AppKit itself, so it works while the
         // window is hidden and nothing else of the program is drawing.
-        MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
+        MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |event: MenuEvent| {
             if event.id == show_id {
                 act(Action::Show);
             } else if event.id == quit_id {
                 act(Action::Quit);
             }
-        }));
+        })));
         LIVE.with(|live| {
             *live.borrow_mut() = Some(Live {
                 tray,
